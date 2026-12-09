@@ -9,7 +9,10 @@ data class ClockSettings(
     val posY: Int = 120,
     val colorHex: Int = 0xFF8CE63C.toInt(),
     val clockHeightDp: Float = 110f,
-    val idleTimeoutSec: Int = 10
+    val clockRevealDelayMin: Int = 5,      // Через сколько минут бездействия проявить часы (1..30)
+    val screenDimDelayMin: Int = 30,       // Через сколько минут после часов начать затемнение экрана
+    val fadeDurationSec: Int = 15,         // Длительность плавного затухания (0..50 сек)
+    val isPositionLocked: Boolean = false  // Заблокировать перетаскивание
 ) {
     val activeColor: Color
         get() = Color(colorHex)
@@ -29,7 +32,10 @@ data class ClockSettings(
                     posY = props.getProperty("posY")?.toFloatOrNull()?.toInt() ?: 120,
                     colorHex = props.getProperty("colorHex")?.toIntOrNull() ?: 0xFF8CE63C.toInt(),
                     clockHeightDp = props.getProperty("clockHeightDp")?.toFloatOrNull() ?: 110f,
-                    idleTimeoutSec = props.getProperty("idleTimeoutSec")?.toIntOrNull() ?: 10
+                    clockRevealDelayMin = props.getProperty("clockRevealDelayMin")?.toIntOrNull() ?: 5,
+                    screenDimDelayMin = props.getProperty("screenDimDelayMin")?.toIntOrNull() ?: 30,
+                    fadeDurationSec = props.getProperty("fadeDurationSec")?.toIntOrNull() ?: 15,
+                    isPositionLocked = props.getProperty("isPositionLocked")?.toBooleanStrictOrNull() ?: false
                 )
             } catch (_: Exception) {
                 ClockSettings()
@@ -44,7 +50,10 @@ data class ClockSettings(
                     setProperty("posY", settings.posY.toString())
                     setProperty("colorHex", settings.colorHex.toString())
                     setProperty("clockHeightDp", settings.clockHeightDp.toString())
-                    setProperty("idleTimeoutSec", settings.idleTimeoutSec.toString())
+                    setProperty("clockRevealDelayMin", settings.clockRevealDelayMin.toString())
+                    setProperty("screenDimDelayMin", settings.screenDimDelayMin.toString())
+                    setProperty("fadeDurationSec", settings.fadeDurationSec.toString())
+                    setProperty("isPositionLocked", settings.isPositionLocked.toString())
                 }
                 configFile.outputStream().use { props.store(it, "Digital Clock Widget Settings") }
             } catch (_: Exception) {

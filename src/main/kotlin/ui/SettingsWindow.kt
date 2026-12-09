@@ -1,0 +1,260 @@
+package ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.rememberWindowState
+import model.ClockSettings
+import kotlin.math.roundToInt
+
+@Composable
+fun SettingsWindow(
+    settings: ClockSettings,
+    onSettingsChange: (ClockSettings) -> Unit,
+    onResetPosition: () -> Unit,
+    onExitApp: () -> Unit,
+    onClose: () -> Unit
+) {
+    val windowState = rememberWindowState(
+        position = WindowPosition(Alignment.Center),
+        size = DpSize(440.dp, 580.dp)
+    )
+
+    Window(
+        onCloseRequest = onClose,
+        state = windowState,
+        title = "Настройки Digital Clock",
+        resizable = false,
+        alwaysOnTop = true
+    ) {
+        val bgDark = Color(0xFF16181D)
+        val cardBg = Color(0xFF21242B)
+        val accent = settings.activeColor
+        val textPrimary = Color(0xFFF0F2F5)
+        val textSecondary = Color(0xFF9AA0AC)
+
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = bgDark
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+            ) {
+                // Шапка
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Параметры виджета",
+                        color = textPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(onClick = onExitApp) {
+                        Text("Выход из программы", color = Color(0xFFFF6B6B), fontSize = 12.sp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Прокручиваемый список секций
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // 1. РАЗМЕР ЧАСОВ
+                    SettingsCard(cardBg) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("1. Размер часов (высота)", color = textPrimary, fontWeight = FontWeight.Medium)
+                            Text("${settings.clockHeightDp.roundToInt()} dp", color = accent, fontWeight = FontWeight.Bold)
+                        }
+                        Slider(
+                            value = settings.clockHeightDp,
+                            onValueChange = { onSettingsChange(settings.copy(clockHeightDp = it)) },
+                            valueRange = 50f..350f,
+                            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
+                        )
+                    }
+
+                    // 2. ЦВЕТ ИНДИКАТОРА (RGB + Пипетка — подключим на шаге 2)
+                    SettingsCard(cardBg) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("2. Цвет сегментов", color = textPrimary, fontWeight = FontWeight.Medium)
+                            Text("RGB / Пипетка (скоро)", color = textSecondary, fontSize = 12.sp)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val presets = listOf(
+                            0xFF8CE63C.toInt(), // Классический салатовый
+                            0xFF00E5FF.toInt(), // Циан
+                            0xFFFFB300.toInt(), // Янтарный
+                            0xFFFF4D4D.toInt(), // Красный LED
+                            0xFFFFFFFF.toInt()  // Белый
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            presets.forEach { hex ->
+                                val isSelected = settings.colorHex == hex
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(hex))
+                                        .border(
+                                            width = if (isSelected) 2.dp else 0.dp,
+                                            color = Color.White,
+                                            shape = CircleShape
+                                        )
+                                        .clickable {
+                                            onSettingsChange(settings.copy(colorHex = hex))
+                                        }
+                                )
+                            }
+                        }
+                    }
+
+                    // 3. ПРОЯВЛЕНИЕ ЧАСОВ ПОВЕРХ ОКОН
+                    SettingsCard(cardBg) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("3. Проявление поверх окон", color = textPrimary, fontWeight = FontWeight.Medium)
+                            Text("${settings.clockRevealDelayMin} мин", color = accent, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            text = "Через сколько минут бездействия часы плавно проступят поверх программ",
+                            color = textSecondary,
+                            fontSize = 12.sp
+                        )
+                        Slider(
+                            value = settings.clockRevealDelayMin.toFloat(),
+                            onValueChange = { onSettingsChange(settings.copy(clockRevealDelayMin = it.roundToInt())) },
+                            valueRange = 1f..30f,
+                            steps = 28,
+                            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
+                        )
+                    }
+
+                    // 4. ЗАТЕМНЕНИЕ ЭКРАНА
+                    SettingsCard(cardBg) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("4. Затемнение экрана после часов", color = textPrimary, fontWeight = FontWeight.Medium)
+                            Text("${settings.screenDimDelayMin} мин", color = accent, fontWeight = FontWeight.Bold)
+                        }
+                        Slider(
+                            value = settings.screenDimDelayMin.toFloat(),
+                            onValueChange = { onSettingsChange(settings.copy(screenDimDelayMin = it.roundToInt())) },
+                            valueRange = 1f..60f,
+                            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Плавность затухания", color = textSecondary, fontSize = 13.sp)
+                            Text("${settings.fadeDurationSec} сек", color = accent, fontSize = 13.sp)
+                        }
+                        Slider(
+                            value = settings.fadeDurationSec.toFloat(),
+                            onValueChange = { onSettingsChange(settings.copy(fadeDurationSec = it.roundToInt())) },
+                            valueRange = 0f..50f,
+                            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
+                        )
+                    }
+
+                    // 5. ФИКСАЦИЯ ПОЗИЦИИ
+                    SettingsCard(cardBg) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("5. Зафиксировать на столе", color = textPrimary, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = "Запретить перетаскивание мышью",
+                                    color = textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Switch(
+                                checked = settings.isPositionLocked,
+                                onCheckedChange = { onSettingsChange(settings.copy(isPositionLocked = it)) },
+                                colors = SwitchDefaults.colors(checkedThumbColor = accent)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Нижняя панель кнопок
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(onClick = onResetPosition) {
+                        Text("Сбросить позицию", color = textSecondary)
+                    }
+                    Button(
+                        onClick = onClose,
+                        colors = ButtonDefaults.buttonColors(backgroundColor = accent)
+                    ) {
+                        Text("Готово", color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    backgroundColor: Color,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(backgroundColor)
+            .padding(12.dp),
+        content = content
+    )
+}
