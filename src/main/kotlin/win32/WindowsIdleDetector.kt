@@ -1,0 +1,71 @@
+package win32
+
+import com.sun.jna.Native
+import com.sun.jna.platform.win32.Kernel32
+import com.sun.jna.platform.win32.User32
+import com.sun.jna.platform.win32.WinDef
+import com.sun.jna.platform.win32.WinUser
+import com.sun.jna.win32.W32APIOptions
+import java.awt.Window
+
+object WindowsIdleDetector {
+    private const val MOD_ALT = 0x0001
+    private const val MOD_CONTROL = 0x0002
+    private const val VK_Q = 0x51
+    private const val HOTKEY_EXIT_ID = 1001
+
+    private const val WM_NCLBUTTONDOWN = 0x00A1
+    private const val HTCAPTION = 2
+
+    // Расширяем стандартный User32 функцией ReleaseCapture из user32.dll
+    private interface NativeUser32 : User32 {
+        fun ReleaseCapture(): Boolean
+
+        companion object {
+            val INSTANCE: NativeUser32 = Native.load(
+                "user32",
+                NativeUser32::class.java,
+                W32APIOptions.DEFAULT_OPTIONS
+            )
+        }
+    }
+
+    fun getIdleTimeMs(): Long {
+        val lastInputInfo = WinUser.LASTINPUTINFO()
+        if (!User32.INSTANCE.GetLastInputInfo(lastInputInfo)) return 0L
+        val currentTickCount = Kernel32.INSTANCE.GetTickCount()
+        return (currentTickCount - lastInputInfo.dwTime).toLong() and 0xFFFFFFFFL
+    }
+
+    fun startNativeWindowDrag(window: Window) {
+        try {
+            val hwnd = WinDef.HWND(Native.getComponentPointer(window))
+            NativeUser32.INSTANCE.ReleaseCapture()
+            User32.INSTANCE.SendMessage(
+                hwnd,
+                WM_NCLBUTTONDOWN,
+                WinDef.WPARAM(HTCAPTION.toLong()),
+                WinDef.LPARAM(0)
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    fun registerExitHotkey(): Boolean {
+        return User32.INSTANCE.RegisterHotKey(null, HOTKEY_EXIT_ID, MOD_CONTROL or MOD_ALT, VK_Q)
+    }
+
+    fun pollExitHotkey(): Boolean {
+        val msg = WinUser.MSG()
+        while (User32.INSTANCE.PeekMessage(msg, null, 0, 0, 1)) {
+            if (msg.message == WinUser.WM_HOTKEY && msg.wParam.toInt() == HOTKEY_EXIT_ID) {
+                return true
+            }
+        }
+        return false
+    }
+
+    fun unregisterExitHotkey() {
+        User32.INSTANCE.UnregisterHotKey(null, HOTKEY_EXIT_ID)
+    }
+}
