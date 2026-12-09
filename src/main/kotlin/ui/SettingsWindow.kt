@@ -1,15 +1,12 @@
 package ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,10 +29,18 @@ fun SettingsWindow(
     onExitApp: () -> Unit,
     onClose: () -> Unit
 ) {
+    // Флаг активности пипетки: когда пипетка работает, окно настроек временно скрывается
+    var isEyedropperActive by remember { mutableStateOf(false) }
+
     val windowState = rememberWindowState(
         position = WindowPosition(Alignment.Center),
-        size = DpSize(440.dp, 580.dp)
+        size = DpSize(440.dp, 680.dp)
     )
+
+    // Сворачиваем окно настроек на время работы пипетки, чтобы оно не перекрывало экран
+    LaunchedEffect(isEyedropperActive) {
+        windowState.isMinimized = isEyedropperActive
+    }
 
     Window(
         onCloseRequest = onClose,
@@ -102,43 +107,19 @@ fun SettingsWindow(
                         )
                     }
 
-                    // 2. ЦВЕТ ИНДИКАТОРА (RGB + Пипетка — подключим на шаге 2)
+                    // 2. ЦВЕТ ИНДИКАТОРА (RGB + Пипетка)
                     SettingsCard(cardBg) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("2. Цвет сегментов", color = textPrimary, fontWeight = FontWeight.Medium)
-                            Text("RGB / Пипетка (скоро)", color = textSecondary, fontSize = 12.sp)
-                        }
+                        Text("2. Цвет сегментов", color = textPrimary, fontWeight = FontWeight.Medium)
                         Spacer(modifier = Modifier.height(8.dp))
-                        val presets = listOf(
-                            0xFF8CE63C.toInt(), // Классический салатовый
-                            0xFF00E5FF.toInt(), // Циан
-                            0xFFFFB300.toInt(), // Янтарный
-                            0xFFFF4D4D.toInt(), // Красный LED
-                            0xFFFFFFFF.toInt()  // Белый
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            presets.forEach { hex ->
-                                val isSelected = settings.colorHex == hex
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(hex))
-                                        .border(
-                                            width = if (isSelected) 2.dp else 0.dp,
-                                            color = Color.White,
-                                            shape = CircleShape
-                                        )
-                                        .clickable {
-                                            onSettingsChange(settings.copy(colorHex = hex))
-                                        }
-                                )
+                        ColorPickerSection(
+                            currentColorHex = settings.colorHex,
+                            onColorSelected = { newHex ->
+                                onSettingsChange(settings.copy(colorHex = newHex))
+                            },
+                            onEyedropperActiveChange = { active ->
+                                isEyedropperActive = active
                             }
-                        }
+                        )
                     }
 
                     // 3. ПРОЯВЛЕНИЕ ЧАСОВ ПОВЕРХ ОКОН
