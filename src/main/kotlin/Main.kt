@@ -25,15 +25,20 @@ fun main() = application {
     var settings by remember { mutableStateOf(ClockSettings.load()) }
     var isSettingsOpen by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(LocalTime.now()) }
-    var awtWidgetWindow by remember { mutableStateOf<java.awt.Window?>(null) }
-    var shouldFadeInReveal by remember { mutableStateOf(true) }
 
-    // Состояние Фазы 1: проявление часов поверх открытых окон
+    // Фаза 1: проявление часов поверх окон
     var isClockRevealed by remember { mutableStateOf(false) }
+    var shouldFadeInReveal by remember { mutableStateOf(true) }
     var clockAlpha by remember { mutableStateOf(1f) }
 
-    // Для быстрого теста из настроек (закрывает настройки и ставит порог 3 секунды до первого движения мыши)
-    var testRevealMode by remember { mutableStateOf(false) }
+    // Фаза 2: плавное затемнение всего экрана
+    var isScreenDimming by remember { mutableStateOf(false) }
+    var dimAlpha by remember { mutableStateOf(0f) }
+
+    // Режимы быстрого теста: 0 — обычный, 1 — тест проявления, 2 — тест затемнения
+    var testMode by remember { mutableStateOf(0) }
+
+    var awtWidgetWindow by remember { mutableStateOf<java.awt.Window?>(null) }
 
     val digitWidthDp = settings.clockHeightDp * 0.56f
     val digitSpacingDp = settings.clockHeightDp * 0.14f
@@ -62,12 +67,22 @@ fun main() = application {
         }
     }
 
-    // Основной цикл времени и расчёта плавного проявления часов
-    LaunchedEffect(settings.clockRevealDelayMin, settings.fadeDurationSec, isSettingsOpen, testRevealMode) {
-        val revealThresholdMs = if (testRevealMode) {
-            3_000L
-        } else {
-            settings.clockRevealDelayMin * 60_000L
+    // Главный цикл бездействия: Фаза 1 (проявление часов) -> Фаза 2 (затемнение экрана)
+    LaunchedEffect(
+        settings.clockRevealDelayMin,
+        settings.screenDimDelayMin,
+        settings.fadeDurationSec,
+        isSettingsOpen,
+        testMode
+    ) {
+        val revealThresholdMs = when (testMode) {
+            1 -> 3_000L
+            2 -> 1_000L
+            else -> settings.clockRevealDelayMin * 60_000L
+        }
+        val dimThresholdMs = when (testMode) {
+            2 -> 3_000L
+            else -> revealThresholdMs + settings.screenDimDelayMin * 60_000L
         }
         val fadeDurationMs = settings.fadeDurationSec * 1000L
 
@@ -75,13 +90,12 @@ fun main() = application {
             now = LocalTime.now()
             val idleMs = WindowsIdleDetector.getIdleTimeMs()
 
-            // Любое действие пользователя (idleMs < 500 мс) мгновенно сбрасывает тестовый режим и прячет часы на рабочий стол
-            if (testRevealMode && idleMs < 400L && isClockRevealed) {
-                testRevealMode = false
+            // Любое действие пользователя мгновенно сбрасывает тестовый режим и возвращает интерфейс в норму
+            if (testMode != 0 && idleMs < 400L && (isClockRevealed || isScreenDimming)) {
+                testMode = 0
             }
 
             if (!isSettingsOpen && idleMs >= revealThresholdMs) {
-                // В момент первого срабатывания проверяем, закрыты ли часы окнами
                 if (!isClockRevealed) {
                     val win = awtWidgetWindow
                     shouldFadeInReveal = if (win != null) {
@@ -98,17 +112,67 @@ fun main() = application {
                     val elapsedRevealMs = idleMs - revealThresholdMs
                     (elapsedRevealMs.toFloat() / fadeDurationMs.toFloat()).coerceIn(0f, 1f)
                 }
+
+                // Фаза 2: затемнение экрана после второго таймера
+                if (idleMs >= dimThresholdMs) {
+                    isScreenDimming = true
+                    val elapsedDimMs = idleMs - dimThresholdMs
+                    dimAlpha = if (fadeDurationMs <= 0L) {
+                        1f
+                    } else {
+                        (elapsedDimMs.toFloat() / fadeDurationMs.toFloat()).coerceIn(0f, 1f)
+                    }
+                } else {
+                    isScreenDimming = false
+                    dimAlpha = 0f
+                }
             } else {
                 isClockRevealed = false
                 shouldFadeInReveal = true
                 clockAlpha = 1f
+                isScreenDimming = false
+                dimAlpha = 0f
             }
 
             delay(50)
         }
     }
 
-    // ОКНО-ВИДЖЕТ
+    // 1. ОКНО ЗАТЕМНЕНИЯ ЭКРАНА (лежит поверх программ, но под часами)
+    if (isScreenDimming) {
+        val dimWindowState = rememberWindowState(placement = WindowPlacement.Fullscreen)
+
+        Window(
+            onCloseRequest = ::exitApplication,
+            state = dimWindowState,
+            undecorated = true,
+            transparent = false,
+            alwaysOnTop = true,
+            resizable = false,
+            focusable = false
+        ) {
+            LaunchedEffect(window) {
+                window.rootPane.putClientProperty("Window.shadow", false)
+                window.setFocusableWindowState(false)
+                WindowsIdleDetector.setWindowOpacity(window, dimAlpha)
+                // Поднимаем часы поверх только что появившегося слоя затемнения
+                awtWidgetWindow?.let { WindowsIdleDetector.setWindowOnTop(it, true) }
+            }
+
+            LaunchedEffect(dimAlpha) {
+                WindowsIdleDetector.setWindowOpacity(window, dimAlpha)
+                awtWidgetWindow?.let { WindowsIdleDetector.setWindowOnTop(it, true) }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            )
+        }
+    }
+
+    // 2. ОКНО-ВИДЖЕТ ЧАСОВ
     Window(
         onCloseRequest = ::exitApplication,
         state = widgetWindowState,
@@ -120,8 +184,8 @@ fun main() = application {
         val currentSettings by rememberUpdatedState(settings)
         val currentRevealed by rememberUpdatedState(isClockRevealed)
 
-        // Синхронизируем Z-порядок окна в Windows при изменении режима проявления
-        LaunchedEffect(window, isClockRevealed) {
+        LaunchedEffect(window, isClockRevealed, isScreenDimming) {
+            awtWidgetWindow = window
             WindowsIdleDetector.setWindowOnTop(window, isClockRevealed)
         }
 
@@ -132,10 +196,10 @@ fun main() = application {
         }
 
         LaunchedEffect(window) {
+            awtWidgetWindow = window
             window.rootPane.putClientProperty("Window.shadow", false)
             window.background = java.awt.Color(0, 0, 0, 0)
             window.setFocusableWindowState(false)
-            awtWidgetWindow = window
             WindowsIdleDetector.setWindowOnTop(window, false)
 
             var startMouseX = 0
@@ -182,7 +246,6 @@ fun main() = application {
                             settings = updated
                             ClockSettings.save(updated)
                         }
-                        // Возвращаем окно на слой рабочего стола, чтобы после клика оно не висело поверх окон
                         if (!currentRevealed) {
                             WindowsIdleDetector.setWindowOnTop(window, false)
                         }
@@ -214,7 +277,7 @@ fun main() = application {
         }
     }
 
-    // ОКНО НАСТРОЕК
+    // 3. ОКНО НАСТРОЕК
     if (isSettingsOpen) {
         SettingsWindow(
             settings = settings,
@@ -229,7 +292,11 @@ fun main() = application {
             },
             onTestReveal = {
                 isSettingsOpen = false
-                testRevealMode = true
+                testMode = 1
+            },
+            onTestDim = {
+                isSettingsOpen = false
+                testMode = 2
             },
             onExitApp = { exitProcess(0) },
             onClose = { isSettingsOpen = false }

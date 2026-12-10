@@ -28,6 +28,7 @@ fun SettingsWindow(
     onSettingsChange: (ClockSettings) -> Unit,
     onResetPosition: () -> Unit,
     onTestReveal: () -> Unit = {},
+    onTestDim: () -> Unit = {},
     onExitApp: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -188,6 +189,20 @@ fun SettingsWindow(
                             valueRange = 0f..50f,
                             colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
                         )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        OutlinedButton(
+                            onClick = onTestDim,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                backgroundColor = Color(0xFF2C313A),
+                                contentColor = textPrimary
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFF4A5160)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            Text("Тест затемнения (через 3 сек)", fontSize = 12.sp, color = textPrimary)
+                        }
                     }
 
                     // 5. ФИКСАЦИЯ ПОЗИЦИИ

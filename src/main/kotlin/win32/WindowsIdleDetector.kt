@@ -20,9 +20,16 @@ object WindowsIdleDetector {
     private const val VK_LBUTTON = 0x01
     private const val VK_RBUTTON = 0x02
     private const val VK_ESCAPE = 0x1B
-
     private const val WM_NCLBUTTONDOWN = 0x00A1
     private const val HTCAPTION = 2
+
+    private const val GWL_EXSTYLE = -20
+
+    private const val WS_EX_TRANSPARENT = 0x00000020
+
+    private const val WS_EX_LAYERED = 0x00080000
+
+    private const val LWA_ALPHA = 0x00000002
 
     private val HWND_TOPMOST = WinDef.HWND(Pointer.createConstant(-1L))
     private val HWND_NOTOPMOST = WinDef.HWND(Pointer.createConstant(-2L))
@@ -60,6 +67,24 @@ object WindowsIdleDetector {
         if (!User32.INSTANCE.GetLastInputInfo(lastInputInfo)) return 0L
         val currentTickCount = Kernel32.INSTANCE.GetTickCount()
         return (currentTickCount - lastInputInfo.dwTime).toLong() and 0xFFFFFFFFL
+    }
+
+    /**
+     * Устанавливает нативную прозрачность окна через WinAPI (0.0f — полностью прозрачно, 1.0f — непрозрачно).
+     * Также делает окно сквозным для кликов мыши (WS_EX_TRANSPARENT), чтобы не перехватывать ввод.
+     */
+    fun setWindowOpacity(window: Window, alpha: Float) {
+        try {
+            val hwnd = WinDef.HWND(Native.getComponentPointer(window))
+            val exStyle = User32.INSTANCE.GetWindowLong(hwnd, GWL_EXSTYLE)
+            val targetStyle = exStyle or WS_EX_LAYERED or WS_EX_TRANSPARENT
+            if (exStyle != targetStyle) {
+                User32.INSTANCE.SetWindowLong(hwnd, GWL_EXSTYLE, targetStyle)
+            }
+            val byteAlpha = (alpha.coerceIn(0f, 1f) * 255f).toInt().toByte()
+            User32.INSTANCE.SetLayeredWindowAttributes(hwnd, 0, byteAlpha, LWA_ALPHA)
+        } catch (_: Exception) {
+        }
     }
 
     /**
