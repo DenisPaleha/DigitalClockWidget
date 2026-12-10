@@ -27,14 +27,18 @@ private val DIGIT_SEGMENTS = arrayOf(
 fun DigitalClockCanvas(
     now: LocalTime,
     activeColor: Color,
+    alpha: Float = 1f,
     modifier: Modifier = Modifier
 ) {
+    val clampedAlpha = alpha.coerceIn(0f, 1f)
+    val effectiveActiveColor = activeColor.copy(alpha = activeColor.alpha * clampedAlpha)
+    val inactiveColor = activeColor.copy(alpha = 0.14f * clampedAlpha)
+
     val h1 = now.hour / 10
     val h2 = now.hour % 10
     val m1 = now.minute / 10
     val m2 = now.minute % 10
     val colonVisible = (now.nano / 500_000_000) == 0
-    val inactiveColor = activeColor.copy(alpha = 0.14f)
 
     Canvas(modifier = modifier) {
         val digitHeightPx = size.height
@@ -50,7 +54,7 @@ fun DigitalClockCanvas(
                 digit = digits[i],
                 topLeft = Offset(cursorX, 0f),
                 digitSize = Size(digitWidthPx, digitHeightPx),
-                activeColor = activeColor,
+                activeColor = effectiveActiveColor,
                 inactiveColor = inactiveColor
             )
             cursorX += digitWidthPx + digitSpacingPx
@@ -59,7 +63,7 @@ fun DigitalClockCanvas(
                 drawColon(
                     topLeft = Offset(cursorX, 0f),
                     areaSize = Size(colonWidthPx, digitHeightPx),
-                    color = if (colonVisible) activeColor else inactiveColor
+                    color = if (colonVisible) effectiveActiveColor else inactiveColor
                 )
                 cursorX += colonWidthPx + digitSpacingPx
             }

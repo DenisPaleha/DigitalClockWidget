@@ -1,5 +1,6 @@
 package ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,10 +27,10 @@ fun SettingsWindow(
     settings: ClockSettings,
     onSettingsChange: (ClockSettings) -> Unit,
     onResetPosition: () -> Unit,
+    onTestReveal: () -> Unit = {},
     onExitApp: () -> Unit,
     onClose: () -> Unit
 ) {
-    // Флаг активности пипетки: когда пипетка работает, окно настроек временно скрывается
     var isEyedropperActive by remember { mutableStateOf(false) }
 
     val windowState = rememberWindowState(
@@ -37,7 +38,6 @@ fun SettingsWindow(
         size = DpSize(440.dp, 680.dp)
     )
 
-    // Сворачиваем окно настроек на время работы пипетки, чтобы оно не перекрывало экран
     LaunchedEffect(isEyedropperActive) {
         windowState.isMinimized = isEyedropperActive
     }
@@ -143,6 +143,18 @@ fun SettingsWindow(
                             steps = 28,
                             colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
                         )
+                        OutlinedButton(
+                            onClick = onTestReveal,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                backgroundColor = Color(0xFF2C313A),
+                                contentColor = textPrimary
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFF4A5160)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            Text("Тест проявления (через 3 сек)", fontSize = 12.sp, color = textPrimary)
+                        }
                     }
 
                     // 4. ЗАТЕМНЕНИЕ ЭКРАНА
@@ -167,7 +179,7 @@ fun SettingsWindow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Плавность затухания", color = textSecondary, fontSize = 13.sp)
+                            Text("Плавность затухания / проявления", color = textSecondary, fontSize = 13.sp)
                             Text("${settings.fadeDurationSec} сек", color = accent, fontSize = 13.sp)
                         }
                         Slider(
@@ -210,8 +222,15 @@ fun SettingsWindow(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(onClick = onResetPosition) {
-                        Text("Сбросить позицию", color = textSecondary)
+                    OutlinedButton(
+                        onClick = onResetPosition,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            backgroundColor = Color(0xFF2C313A),
+                            contentColor = textPrimary
+                        ),
+                        border = BorderStroke(1.dp, Color(0xFF4A5160))
+                    ) {
+                        Text("Сбросить позицию", color = textPrimary)
                     }
                     Button(
                         onClick = onClose,

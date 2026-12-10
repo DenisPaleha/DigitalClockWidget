@@ -1,12 +1,14 @@
 package win32
 
 import com.sun.jna.Native
+import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.win32.W32APIOptions
 import java.awt.MouseInfo
+import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Window
 
@@ -15,13 +17,22 @@ object WindowsIdleDetector {
     private const val MOD_CONTROL = 0x0002
     private const val VK_Q = 0x51
     private const val HOTKEY_EXIT_ID = 1001
-
     private const val VK_LBUTTON = 0x01
     private const val VK_RBUTTON = 0x02
     private const val VK_ESCAPE = 0x1B
 
     private const val WM_NCLBUTTONDOWN = 0x00A1
     private const val HTCAPTION = 2
+
+    private val HWND_TOPMOST = WinDef.HWND(Pointer.createConstant(-1L))
+    private val HWND_NOTOPMOST = WinDef.HWND(Pointer.createConstant(-2L))
+    private val HWND_BOTTOM = WinDef.HWND(Pointer.createConstant(1L))
+
+    private const val SWP_NOSIZE = 0x0001
+    private const val SWP_NOMOVE = 0x0002
+    private const val SWP_NOACTIVATE = 0x0010
+
+    private const val GA_ROOT = 2
 
     private val robot: Robot? by lazy {
         try {
@@ -33,6 +44,7 @@ object WindowsIdleDetector {
 
     private interface NativeUser32 : User32 {
         fun ReleaseCapture(): Boolean
+        fun WindowFromPoint(point: WinDef.POINT.ByValue): WinDef.HWND?
 
         companion object {
             val INSTANCE: NativeUser32 = Native.load(
@@ -51,8 +63,65 @@ object WindowsIdleDetector {
     }
 
     /**
-     * Возвращает ARGB-цвет пикселя экрана прямо под курсором мыши
+     * Переключает слой окна в Windows без захвата фокуса:
+     * onTop = true-> поверх всех открытых окон (HWND_TOPMOST)
+     * onTop = false-> на уровень рабочего стола под всеми окнами (HWND_BOTTOM)
      */
+    fun setWindowOnTop(window: Window, onTop: Boolean) {
+        try {
+            val hwnd = WinDef.HWND(Native.getComponentPointer(window))
+            val flags = SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE
+            if (onTop) {
+                User32.INSTANCE.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags)
+            } else {
+                User32.INSTANCE.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+                User32.INSTANCE.SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, flags)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Проверяет, перекрыта ли область часов каким-либо чужим окном.
+     * Возвращает true, если хотя бы в одной из 5 точек (центр и углы) сверху находится другое окно.
+     */
+    fun isClockObscured(ownWindow: Window, bounds: Rectangle): Boolean {
+        return try {
+            val ownHwnd = WinDef.HWND(Native.getComponentPointer(ownWindow))
+            val margin = 8
+            val points = listOf(
+                Pair(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2),
+                Pair(bounds.x + margin, bounds.y + margin),
+                Pair(bounds.x + bounds.width - margin, bounds.y + margin),
+                Pair(bounds.x + margin, bounds.y + bounds.height - margin),
+                Pair(bounds.x + bounds.width - margin, bounds.y + bounds.height - margin)
+            )
+
+            for ((px, py) in points) {
+                val pt = WinDef.POINT.ByValue().apply {
+                    x = px
+                    y = py
+                }
+                val hwndAtPoint = NativeUser32.INSTANCE.WindowFromPoint(pt) ?: continue
+                val rootHwnd = User32.INSTANCE.GetAncestor(hwndAtPoint, GA_ROOT) ?: hwndAtPoint
+                if (rootHwnd != ownHwnd && !isDesktopWindow(rootHwnd)) {
+                    return true
+                }
+            }
+            false
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun isDesktopWindow(hwnd: WinDef.HWND): Boolean {
+        val className = CharArray(64)
+        val len = User32.INSTANCE.GetClassName(hwnd, className, className.size)
+        if (len <= 0) return false
+        val name = String(className, 0, len)
+        return name == "Progman" || name == "WorkerW" || name == "Shell_TrayWnd"
+    }
+
     fun getColorUnderCursor(): Int? {
         return try {
             val location = MouseInfo.getPointerInfo()?.location ?: return null
@@ -63,12 +132,6 @@ object WindowsIdleDetector {
         }
     }
 
-    /**
-     * Проверяет глобальное нажатие кнопок мыши или Esc для пипетки:
-     *  1  -> нажата левая кнопка мыши (подтвердить выбор)
-     * -1  -> нажата правая кнопка мыши или Esc (отмена)
-     *  0  -> ничего не нажато
-     */
     fun isLeftMouseDown(): Boolean {
         return (User32.INSTANCE.GetAsyncKeyState(VK_LBUTTON).toInt() and 0x8000) != 0
     }
