@@ -19,6 +19,10 @@ import java.awt.event.InputEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.time.LocalTime
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.system.exitProcess
 
 fun main() = application {
@@ -34,6 +38,10 @@ fun main() = application {
     // Фаза 2: плавное затемнение всего экрана
     var isScreenDimming by remember { mutableStateOf(false) }
     var dimAlpha by remember { mutableStateOf(0f) }
+
+    // Защита от выгорания: орбитальное смещение в пикселях после полного затухания
+    var pixelShiftX by remember { mutableStateOf(0) }
+    var pixelShiftY by remember { mutableStateOf(0) }
 
     // Режимы быстрого теста: 0 — обычный, 1 — тест проявления, 2 — тест затемнения
     var testMode by remember { mutableStateOf(0) }
@@ -67,11 +75,12 @@ fun main() = application {
         }
     }
 
-    // Главный цикл бездействия: Фаза 1 (проявление часов) -> Фаза 2 (затемнение экрана)
+    // Главный цикл бездействия: Фаза 1 -> Фаза 2 -> Сдвиг пикселей
     LaunchedEffect(
         settings.clockRevealDelayMin,
         settings.screenDimDelayMin,
         settings.fadeDurationSec,
+        settings.isPixelShiftEnabled,
         isSettingsOpen,
         testMode
     ) {
@@ -90,7 +99,6 @@ fun main() = application {
             now = LocalTime.now()
             val idleMs = WindowsIdleDetector.getIdleTimeMs()
 
-            // Любое действие пользователя мгновенно сбрасывает тестовый режим и возвращает интерфейс в норму
             if (testMode != 0 && idleMs < 400L && (isClockRevealed || isScreenDimming)) {
                 testMode = 0
             }
@@ -113,7 +121,7 @@ fun main() = application {
                     (elapsedRevealMs.toFloat() / fadeDurationMs.toFloat()).coerceIn(0f, 1f)
                 }
 
-                // Фаза 2: затемнение экрана после второго таймера
+                // Фаза 2: затемнение экрана
                 if (idleMs >= dimThresholdMs) {
                     isScreenDimming = true
                     val elapsedDimMs = idleMs - dimThresholdMs
@@ -122,9 +130,24 @@ fun main() = application {
                     } else {
                         (elapsedDimMs.toFloat() / fadeDurationMs.toFloat()).coerceIn(0f, 1f)
                     }
+
+                    // Пункт 6: сдвиг пикселей включается только ПОСЛЕ полного затухания экрана
+                    if (settings.isPixelShiftEnabled && dimAlpha >= 1f) {
+                        val afterFullDimMs = (elapsedDimMs - fadeDurationMs).coerceAtLeast(0L)
+                        val orbitPeriodMs = if (testMode == 2) 12_000.0 else 240_000.0
+                        val radiusPx = 5.0
+                        val angle = 2.0 * PI * (afterFullDimMs / orbitPeriodMs)
+                        pixelShiftX = (cos(angle) * radiusPx).roundToInt()
+                        pixelShiftY = (sin(angle) * radiusPx).roundToInt()
+                    } else {
+                        pixelShiftX = 0
+                        pixelShiftY = 0
+                    }
                 } else {
                     isScreenDimming = false
                     dimAlpha = 0f
+                    pixelShiftX = 0
+                    pixelShiftY = 0
                 }
             } else {
                 isClockRevealed = false
@@ -132,13 +155,15 @@ fun main() = application {
                 clockAlpha = 1f
                 isScreenDimming = false
                 dimAlpha = 0f
+                pixelShiftX = 0
+                pixelShiftY = 0
             }
 
             delay(50)
         }
     }
 
-    // 1. ОКНО ЗАТЕМНЕНИЯ ЭКРАНА (лежит поверх программ, но под часами)
+    // 1. ОКНО ЗАТЕМНЕНИЯ ЭКРАНА
     if (isScreenDimming) {
         val dimWindowState = rememberWindowState(placement = WindowPlacement.Fullscreen)
 
@@ -155,7 +180,6 @@ fun main() = application {
                 window.rootPane.putClientProperty("Window.shadow", false)
                 window.setFocusableWindowState(false)
                 WindowsIdleDetector.setWindowOpacity(window, dimAlpha)
-                // Поднимаем часы поверх только что появившегося слоя затемнения
                 awtWidgetWindow?.let { WindowsIdleDetector.setWindowOnTop(it, true) }
             }
 
@@ -189,9 +213,12 @@ fun main() = application {
             WindowsIdleDetector.setWindowOnTop(window, isClockRevealed)
         }
 
-        LaunchedEffect(window, settings.posX, settings.posY) {
-            if (window.x != settings.posX || window.y != settings.posY) {
-                window.setLocation(settings.posX, settings.posY)
+        // Применяем базовую позицию + временный сдвиг защиты от выгорания
+        LaunchedEffect(window, settings.posX, settings.posY, pixelShiftX, pixelShiftY) {
+            val targetX = settings.posX + pixelShiftX
+            val targetY = settings.posY + pixelShiftY
+            if (window.x != targetX || window.y != targetY) {
+                window.setLocation(targetX, targetY)
             }
         }
 

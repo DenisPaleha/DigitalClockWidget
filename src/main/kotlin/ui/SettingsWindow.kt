@@ -20,6 +20,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import model.ClockSettings
+import win32.WindowsIdleDetector
 import kotlin.math.roundToInt
 
 @Composable
@@ -36,7 +37,7 @@ fun SettingsWindow(
 
     val windowState = rememberWindowState(
         position = WindowPosition(Alignment.Center),
-        size = DpSize(440.dp, 680.dp)
+        size = DpSize(440.dp, 740.dp)
     )
 
     LaunchedEffect(isEyedropperActive) {
@@ -223,6 +224,55 @@ fun SettingsWindow(
                             Switch(
                                 checked = settings.isPositionLocked,
                                 onCheckedChange = { onSettingsChange(settings.copy(isPositionLocked = it)) },
+                                colors = SwitchDefaults.colors(checkedThumbColor = accent)
+                            )
+                        }
+                    }
+
+                    // 6. ЗАЩИТА ОТ ВЫГОРАНИЯ (СДВИГ ПИКСЕЛЕЙ ПОСЛЕ ЗАТУХАНИЯ)
+                    SettingsCard(cardBg) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("6. Защита от выгорания экрана", color = textPrimary, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = "Плавный сдвиг цифр по орбите после полного затухания экрана",
+                                    color = textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Switch(
+                                checked = settings.isPixelShiftEnabled,
+                                onCheckedChange = { onSettingsChange(settings.copy(isPixelShiftEnabled = it)) },
+                                colors = SwitchDefaults.colors(checkedThumbColor = accent)
+                            )
+                        }
+                    }
+
+                    // 7. АВТОЗАПУСК С WINDOWS
+                    SettingsCard(cardBg) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("7. Запускать вместе с Windows", color = textPrimary, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = "Автоматический старт виджета при входе в систему",
+                                    color = textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Switch(
+                                checked = settings.isAutoStartEnabled,
+                                onCheckedChange = { enabled ->
+                                    WindowsIdleDetector.setAutoStartEnabled(enabled)
+                                    onSettingsChange(settings.copy(isAutoStartEnabled = enabled))
+                                },
                                 colors = SwitchDefaults.colors(checkedThumbColor = accent)
                             )
                         }

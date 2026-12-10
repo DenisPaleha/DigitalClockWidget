@@ -31,6 +31,10 @@ object WindowsIdleDetector {
 
     private const val LWA_ALPHA = 0x00000002
 
+    private const val RUN_REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+
+    private const val APP_REG_NAME = "DigitalClockWidget"
+
     private val HWND_TOPMOST = WinDef.HWND(Pointer.createConstant(-1L))
     private val HWND_NOTOPMOST = WinDef.HWND(Pointer.createConstant(-2L))
     private val HWND_BOTTOM = WinDef.HWND(Pointer.createConstant(1L))
@@ -197,5 +201,56 @@ object WindowsIdleDetector {
 
     fun unregisterExitHotkey() {
         User32.INSTANCE.UnregisterHotKey(null, HOTKEY_EXIT_ID)
+    }
+
+    /**
+     * Включает или отключает автозапуск приложения в ветке текущего пользователя Windows (без прав администратора).
+     */
+    fun setAutoStartEnabled(enabled: Boolean): Boolean {
+        return try {
+            val process = if (enabled) {
+                val cmd = resolveLaunchCommand() ?: return false
+                ProcessBuilder(
+                    "reg", "add", RUN_REG_KEY,
+                    "/v", APP_REG_NAME,
+                    "/t", "REG_SZ",
+                    "/d", cmd,
+                    "/f"
+                ).start()
+            } else {
+                ProcessBuilder(
+                    "reg", "delete", RUN_REG_KEY,
+                    "/v", APP_REG_NAME,
+                    "/f"
+                ).start()
+            }
+            process.waitFor() == 0 || !enabled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun resolveLaunchCommand(): String? {
+        // 1. Если запущено как упакованный .exe (jpackage / Compose native distribution)
+        val currentCmd = ProcessHandle.current().info().command().orElse(null)
+        if (currentCmd != null && currentCmd.endsWith(".exe", ignoreCase = true) &&
+            !currentCmd.endsWith("java.exe", ignoreCase = true) &&
+            !currentCmd.endsWith("javaw.exe", ignoreCase = true)
+        ) {
+            return "\"$currentCmd\""
+        }
+
+        // 2. Если запущено как JAR-файл через javaw.exe
+        val codeSource = WindowsIdleDetector::class.java.protectionDomain?.codeSource?.location?.toURI()
+        if (codeSource != null) {
+            val file = java.io.File(codeSource)
+            if (file.isFile && file.name.endsWith(".jar", ignoreCase = true)) {
+                val javaHome = System.getProperty("java.home")
+                val javaw = java.io.File(javaHome, "bin\\javaw.exe")
+                val runner = if (javaw.exists()) javaw.absolutePath else "javaw"
+                return "\"$runner\" -jar \"${file.absolutePath}\""
+            }
+        }
+        return null
     }
 }

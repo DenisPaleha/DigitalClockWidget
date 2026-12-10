@@ -12,7 +12,9 @@ data class ClockSettings(
     val clockRevealDelayMin: Int = 5,      // Через сколько минут бездействия проявить часы (1..30)
     val screenDimDelayMin: Int = 30,       // Через сколько минут после часов начать затемнение экрана
     val fadeDurationSec: Int = 15,         // Длительность плавного затухания (0..50 сек)
-    val isPositionLocked: Boolean = false  // Заблокировать перетаскивание
+    val isPositionLocked: Boolean = false, // Заблокировать перетаскивание
+    val isPixelShiftEnabled: Boolean = true, // Защита от выгорания (сдвиг пикселей после затухания)
+    val isAutoStartEnabled: Boolean = false  // Автозапуск вместе с Windows
 ) {
     val activeColor: Color
         get() = Color(colorHex)
@@ -35,7 +37,9 @@ data class ClockSettings(
                     clockRevealDelayMin = props.getProperty("clockRevealDelayMin")?.toIntOrNull() ?: 5,
                     screenDimDelayMin = props.getProperty("screenDimDelayMin")?.toIntOrNull() ?: 30,
                     fadeDurationSec = props.getProperty("fadeDurationSec")?.toIntOrNull() ?: 15,
-                    isPositionLocked = props.getProperty("isPositionLocked")?.toBooleanStrictOrNull() ?: false
+                    isPositionLocked = props.getProperty("isPositionLocked")?.toBooleanStrictOrNull() ?: false,
+                    isPixelShiftEnabled = props.getProperty("isPixelShiftEnabled")?.toBooleanStrictOrNull() ?: true,
+                    isAutoStartEnabled = props.getProperty("isAutoStartEnabled")?.toBooleanStrictOrNull() ?: false
                 )
             } catch (_: Exception) {
                 ClockSettings()
@@ -54,6 +58,8 @@ data class ClockSettings(
                     setProperty("screenDimDelayMin", settings.screenDimDelayMin.toString())
                     setProperty("fadeDurationSec", settings.fadeDurationSec.toString())
                     setProperty("isPositionLocked", settings.isPositionLocked.toString())
+                    setProperty("isPixelShiftEnabled", settings.isPixelShiftEnabled.toString())
+                    setProperty("isAutoStartEnabled", settings.isAutoStartEnabled.toString())
                 }
                 configFile.outputStream().use { props.store(it, "Digital Clock Widget Settings") }
             } catch (_: Exception) {
