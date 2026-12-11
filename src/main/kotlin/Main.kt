@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
@@ -29,6 +28,10 @@ fun main() = application {
     var settings by remember { mutableStateOf(ClockSettings.load()) }
     var isSettingsOpen by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(LocalTime.now()) }
+
+    val appIcon = remember(settings.activeColor) {
+        ClockSettings.loadAppIconPainter(settings.activeColor)
+    }
 
     // Фаза 1: проявление часов поверх окон
     var isClockRevealed by remember { mutableStateOf(false) }
@@ -213,7 +216,6 @@ fun main() = application {
             WindowsIdleDetector.setWindowOnTop(window, isClockRevealed)
         }
 
-        // Применяем базовую позицию + временный сдвиг защиты от выгорания
         LaunchedEffect(window, settings.posX, settings.posY, pixelShiftX, pixelShiftY) {
             val targetX = settings.posX + pixelShiftX
             val targetY = settings.posY + pixelShiftY
@@ -331,7 +333,7 @@ fun main() = application {
     }
 
     Tray(
-        icon = ColorPainter(settings.activeColor),
+        icon = appIcon,
         tooltip = "Digital Clock Widget (ПКМ — настройки, Ctrl+Alt+Q — выход)",
         menu = {
             Item("Настройки...", onClick = { isSettingsOpen = true })

@@ -1,8 +1,13 @@
 package model
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.io.File
 import java.util.Properties
+import javax.imageio.ImageIO
 
 data class ClockSettings(
     val posX: Int = 120,
@@ -22,6 +27,17 @@ data class ClockSettings(
     companion object {
         private val configDir = File(System.getProperty("user.home"), ".digital-clock-widget")
         private val configFile = File(configDir, "settings.properties")
+
+        fun loadAppIconPainter(fallbackColor: Color): Painter {
+            return try {
+                val stream = Thread.currentThread().contextClassLoader.getResourceAsStream("icons/app.png")
+                    ?: return ColorPainter(fallbackColor)
+                val bufferedImage = stream.use { ImageIO.read(it) } ?: return ColorPainter(fallbackColor)
+                BitmapPainter(bufferedImage.toComposeImageBitmap())
+            } catch (_: Exception) {
+                ColorPainter(fallbackColor)
+            }
+        }
 
         fun load(): ClockSettings {
             if (!configFile.exists()) return ClockSettings()

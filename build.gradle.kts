@@ -22,10 +22,20 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "MainKt"
+
         nativeDistributions {
-            targetFormats(TargetFormat.Exe, TargetFormat.Msi)
-            packageName = "AlwaysOnClock"
+            targetFormats(
+                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe,
+                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi
+            )
+            packageName = "DigitalClockWidget"
             packageVersion = "1.0.0"
+
+            windows {
+                menuGroup = "Digital Clock"
+                upgradeUuid = "8f4b3c12-9d7e-4a1b-8c2f-5e6d7a8b9c01"
+                iconFile.set(project.file("src/main/resources/icons/app.ico"))
+            }
         }
     }
 }

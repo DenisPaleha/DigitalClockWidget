@@ -40,6 +40,10 @@ fun SettingsWindow(
         size = DpSize(440.dp, 740.dp)
     )
 
+    val appIcon = remember(settings.activeColor) {
+        ClockSettings.loadAppIconPainter(settings.activeColor)
+    }
+
     LaunchedEffect(isEyedropperActive) {
         windowState.isMinimized = isEyedropperActive
     }
@@ -48,6 +52,7 @@ fun SettingsWindow(
         onCloseRequest = onClose,
         state = windowState,
         title = "Настройки Digital Clock",
+        icon = appIcon,
         resizable = false,
         alwaysOnTop = true
     ) {
