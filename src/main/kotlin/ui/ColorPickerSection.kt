@@ -66,18 +66,18 @@ fun ColorPickerSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Верхняя строка: пресеты + кнопка Пипетки с тёмным фоном
+        // Top row: color presets + Eyedropper button
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             val presets = listOf(
-                0xFF8CE63C.toInt(), // Салатовый
-                0xFF00E5FF.toInt(), // Циан
-                0xFFFFB300.toInt(), // Янтарный
-                0xFFFF4D4D.toInt(), // Красный
-                0xFFFFFFFF.toInt()  // Белый
+                0xFF8CE63C.toInt(), // Lime Green
+                0xFF00E5FF.toInt(), // Cyan
+                0xFFFFB300.toInt(), // Amber
+                0xFFFF4D4D.toInt(), // Red
+                0xFFFFFFFF.toInt()  // White
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 presets.forEach { hex ->
@@ -111,11 +111,11 @@ fun ColorPickerSection(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 modifier = Modifier.height(32.dp)
             ) {
-                Text("Пипетка с экрана", color = Color(0xFFF0F2F5), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("Screen Eyedropper", color = Color(0xFFF0F2F5), fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         }
 
-        // Квадрат Насыщенность / Яркость (Saturation / Value)
+        // Saturation / Value square
         val pureHueColor = Color(java.awt.Color.HSBtoRGB(hue / 360f, 1f, 1f))
         Canvas(
             modifier = Modifier
@@ -162,7 +162,7 @@ fun ColorPickerSection(
             )
         }
 
-        // Полоса выбора оттенка (Hue 0..360)
+        // Hue slider (0..360)
         val hueColors = listOf(
             Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red
         )
@@ -193,7 +193,7 @@ fun ColorPickerSection(
             )
         }
 
-        // Поле HEX-кода и превью
+        // HEX input field and color preview
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -240,7 +240,7 @@ fun ColorPickerSection(
         }
     }
 
-    // Компактная верхняя плашка пипетки (без полноэкранного прозрачного окна, которое даёт белый фон)
+    // Compact top eyedropper banner
     if (isEyedropperOpen) {
         ScreenEyedropperBanner(
             initialColorHex = currentColorHex,
@@ -273,13 +273,13 @@ private fun ScreenEyedropperBanner(
     )
 
     LaunchedEffect(Unit) {
-        // 1. Ждём, пока пользователь отпустит ЛКМ после клика по кнопке "Пипетка с экрана"
+        // 1. Wait until the user releases LMB after clicking "Screen Eyedropper"
         while (WindowsIdleDetector.isLeftMouseDown()) {
             delay(20)
         }
         delay(80)
 
-        // 2. Читаем пиксель под курсором и ждём нового клика ЛКМ или ПКМ/Esc
+        // 2. Sample pixel under cursor until LMB click or RMB/Esc cancel
         while (true) {
             val pixel = WindowsIdleDetector.getColorUnderCursor()
             if (pixel != null && pixel != sampledHex) {
@@ -328,7 +328,7 @@ private fun ScreenEyedropperBanner(
                         .border(1.5.dp, Color.White, CircleShape)
                 )
                 Text(
-                    text = "Кликните по цвету на экране (${String.format("#%06X", 0xFFFFFF and sampledHex)})",
+                    text = "Click any color on screen (${String.format("#%06X", 0xFFFFFF and sampledHex)})",
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
@@ -336,7 +336,7 @@ private fun ScreenEyedropperBanner(
             }
 
             TextButton(onClick = onCancel) {
-                Text("Отмена (Esc)", color = Color(0xFFFF6B6B), fontSize = 12.sp)
+                Text("Cancel (Esc)", color = Color(0xFFFF6B6B), fontSize = 12.sp)
             }
         }
     }

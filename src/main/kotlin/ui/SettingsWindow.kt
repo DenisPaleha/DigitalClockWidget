@@ -51,7 +51,7 @@ fun SettingsWindow(
     Window(
         onCloseRequest = onClose,
         state = windowState,
-        title = "Настройки Digital Clock",
+        title = "Digital Clock Settings",
         icon = appIcon,
         resizable = false,
         alwaysOnTop = true
@@ -71,39 +71,39 @@ fun SettingsWindow(
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
-                // Шапка
+                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Параметры виджета",
+                        text = "Widget Settings",
                         color = textPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     TextButton(onClick = onExitApp) {
-                        Text("Выход из программы", color = Color(0xFFFF6B6B), fontSize = 12.sp)
+                        Text("Quit App", color = Color(0xFFFF6B6B), fontSize = 12.sp)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Прокручиваемый список секций
+                // Scrollable settings list
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // 1. РАЗМЕР ЧАСОВ
+                    // 1. CLOCK SIZE
                     SettingsCard(cardBg) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("1. Размер часов (высота)", color = textPrimary, fontWeight = FontWeight.Medium)
+                            Text("1. Clock Size (Height)", color = textPrimary, fontWeight = FontWeight.Medium)
                             Text("${settings.clockHeightDp.roundToInt()} dp", color = accent, fontWeight = FontWeight.Bold)
                         }
                         Slider(
@@ -114,9 +114,9 @@ fun SettingsWindow(
                         )
                     }
 
-                    // 2. ЦВЕТ ИНДИКАТОРА (RGB + Пипетка)
+                    // 2. SEGMENT COLOR (RGB + Eyedropper)
                     SettingsCard(cardBg) {
-                        Text("2. Цвет сегментов", color = textPrimary, fontWeight = FontWeight.Medium)
+                        Text("2. Segment Color", color = textPrimary, fontWeight = FontWeight.Medium)
                         Spacer(modifier = Modifier.height(8.dp))
                         ColorPickerSection(
                             currentColorHex = settings.colorHex,
@@ -129,17 +129,17 @@ fun SettingsWindow(
                         )
                     }
 
-                    // 3. ПРОЯВЛЕНИЕ ЧАСОВ ПОВЕРХ ОКОН
+                    // 3. REVEAL OVERLAY OVER WINDOWS
                     SettingsCard(cardBg) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("3. Проявление поверх окон", color = textPrimary, fontWeight = FontWeight.Medium)
-                            Text("${settings.clockRevealDelayMin} мин", color = accent, fontWeight = FontWeight.Bold)
+                            Text("3. Reveal Over Active Windows", color = textPrimary, fontWeight = FontWeight.Medium)
+                            Text("${settings.clockRevealDelayMin} min", color = accent, fontWeight = FontWeight.Bold)
                         }
                         Text(
-                            text = "Через сколько минут бездействия часы плавно проступят поверх программ",
+                            text = "Idle time before the clock smoothly fades in above open windows",
                             color = textSecondary,
                             fontSize = 12.sp
                         )
@@ -160,18 +160,18 @@ fun SettingsWindow(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             modifier = Modifier.height(30.dp)
                         ) {
-                            Text("Тест проявления (через 3 сек)", fontSize = 12.sp, color = textPrimary)
+                            Text("Test Reveal (in 3s)", fontSize = 12.sp, color = textPrimary)
                         }
                     }
 
-                    // 4. ЗАТЕМНЕНИЕ ЭКРАНА
+                    // 4. SCREEN DIMMING
                     SettingsCard(cardBg) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("4. Затемнение экрана после часов", color = textPrimary, fontWeight = FontWeight.Medium)
-                            Text("${settings.screenDimDelayMin} мин", color = accent, fontWeight = FontWeight.Bold)
+                            Text("4. Dim Screen After Reveal", color = textPrimary, fontWeight = FontWeight.Medium)
+                            Text("${settings.screenDimDelayMin} min", color = accent, fontWeight = FontWeight.Bold)
                         }
                         Slider(
                             value = settings.screenDimDelayMin.toFloat(),
@@ -186,8 +186,8 @@ fun SettingsWindow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Плавность затухания / проявления", color = textSecondary, fontSize = 13.sp)
-                            Text("${settings.fadeDurationSec} сек", color = accent, fontSize = 13.sp)
+                            Text("Fade-in / Dimming Duration", color = textSecondary, fontSize = 13.sp)
+                            Text("${settings.fadeDurationSec} s", color = accent, fontSize = 13.sp)
                         }
                         Slider(
                             value = settings.fadeDurationSec.toFloat(),
@@ -207,11 +207,11 @@ fun SettingsWindow(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             modifier = Modifier.height(30.dp)
                         ) {
-                            Text("Тест затемнения (через 3 сек)", fontSize = 12.sp, color = textPrimary)
+                            Text("Test Dimming (in 3s)", fontSize = 12.sp, color = textPrimary)
                         }
                     }
 
-                    // 5. ФИКСАЦИЯ ПОЗИЦИИ
+                    // 5. LOCK POSITION
                     SettingsCard(cardBg) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -219,9 +219,9 @@ fun SettingsWindow(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("5. Зафиксировать на столе", color = textPrimary, fontWeight = FontWeight.Medium)
+                                Text("5. Lock Position on Desktop", color = textPrimary, fontWeight = FontWeight.Medium)
                                 Text(
-                                    text = "Запретить перетаскивание мышью",
+                                    text = "Prevent accidental mouse dragging",
                                     color = textSecondary,
                                     fontSize = 12.sp
                                 )
@@ -234,7 +234,7 @@ fun SettingsWindow(
                         }
                     }
 
-                    // 6. ЗАЩИТА ОТ ВЫГОРАНИЯ (СДВИГ ПИКСЕЛЕЙ ПОСЛЕ ЗАТУХАНИЯ)
+                    // 6. BURN-IN PROTECTION (PIXEL SHIFT AFTER FULL DIM)
                     SettingsCard(cardBg) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -242,9 +242,9 @@ fun SettingsWindow(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("6. Защита от выгорания экрана", color = textPrimary, fontWeight = FontWeight.Medium)
+                                Text("6. OLED Burn-in Protection", color = textPrimary, fontWeight = FontWeight.Medium)
                                 Text(
-                                    text = "Плавный сдвиг цифр по орбите после полного затухания экрана",
+                                    text = "Subtle orbital pixel shift after screen reaches full dim",
                                     color = textSecondary,
                                     fontSize = 12.sp
                                 )
@@ -257,7 +257,7 @@ fun SettingsWindow(
                         }
                     }
 
-                    // 7. АВТОЗАПУСК С WINDOWS
+                    // 7. RUN AT WINDOWS STARTUP
                     SettingsCard(cardBg) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -265,9 +265,9 @@ fun SettingsWindow(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("7. Запускать вместе с Windows", color = textPrimary, fontWeight = FontWeight.Medium)
+                                Text("7. Launch at Windows Startup", color = textPrimary, fontWeight = FontWeight.Medium)
                                 Text(
-                                    text = "Автоматический старт виджета при входе в систему",
+                                    text = "Start widget automatically when signing in to Windows",
                                     color = textSecondary,
                                     fontSize = 12.sp
                                 )
@@ -286,7 +286,7 @@ fun SettingsWindow(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Нижняя панель кнопок
+                // Bottom action buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -300,13 +300,13 @@ fun SettingsWindow(
                         ),
                         border = BorderStroke(1.dp, Color(0xFF4A5160))
                     ) {
-                        Text("Сбросить позицию", color = textPrimary)
+                        Text("Reset Position", color = textPrimary)
                     }
                     Button(
                         onClick = onClose,
                         colors = ButtonDefaults.buttonColors(backgroundColor = accent)
                     ) {
-                        Text("Готово", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Done", color = Color.Black, fontWeight = FontWeight.Bold)
                     }
                 }
             }

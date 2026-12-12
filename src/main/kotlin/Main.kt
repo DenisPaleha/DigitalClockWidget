@@ -33,20 +33,20 @@ fun main() = application {
         ClockSettings.loadAppIconPainter(settings.activeColor)
     }
 
-    // Фаза 1: проявление часов поверх окон
+    // Phase 1: reveal clock overlay on top of active windows
     var isClockRevealed by remember { mutableStateOf(false) }
     var shouldFadeInReveal by remember { mutableStateOf(true) }
     var clockAlpha by remember { mutableStateOf(1f) }
 
-    // Фаза 2: плавное затемнение всего экрана
+    // Phase 2: smooth full-screen dimming
     var isScreenDimming by remember { mutableStateOf(false) }
     var dimAlpha by remember { mutableStateOf(0f) }
 
-    // Защита от выгорания: орбитальное смещение в пикселях после полного затухания
+    // Burn-in protection: orbital pixel shift after full screen dim
     var pixelShiftX by remember { mutableStateOf(0) }
     var pixelShiftY by remember { mutableStateOf(0) }
 
-    // Режимы быстрого теста: 0 — обычный, 1 — тест проявления, 2 — тест затемнения
+    // Quick test modes: 0 — normal, 1 — test reveal, 2 — test dim
     var testMode by remember { mutableStateOf(0) }
 
     var awtWidgetWindow by remember { mutableStateOf<java.awt.Window?>(null) }
@@ -65,7 +65,7 @@ fun main() = application {
         widgetWindowState.size = DpSize(totalWidthDp.dp, settings.clockHeightDp.dp)
     }
 
-    // Глобальный хоткей Ctrl + Alt + Q
+    // Global exit hotkey: Ctrl + Alt + Q
     LaunchedEffect(Unit) {
         if (WindowsIdleDetector.registerExitHotkey()) {
             while (true) {
@@ -78,7 +78,7 @@ fun main() = application {
         }
     }
 
-    // Главный цикл бездействия: Фаза 1 -> Фаза 2 -> Сдвиг пикселей
+    // Main idle loop: Phase 1 -> Phase 2 -> Orbital pixel shift
     LaunchedEffect(
         settings.clockRevealDelayMin,
         settings.screenDimDelayMin,
@@ -124,7 +124,7 @@ fun main() = application {
                     (elapsedRevealMs.toFloat() / fadeDurationMs.toFloat()).coerceIn(0f, 1f)
                 }
 
-                // Фаза 2: затемнение экрана
+                // Phase 2: screen dimming
                 if (idleMs >= dimThresholdMs) {
                     isScreenDimming = true
                     val elapsedDimMs = idleMs - dimThresholdMs
@@ -134,7 +134,7 @@ fun main() = application {
                         (elapsedDimMs.toFloat() / fadeDurationMs.toFloat()).coerceIn(0f, 1f)
                     }
 
-                    // Пункт 6: сдвиг пикселей включается только ПОСЛЕ полного затухания экрана
+                    // Burn-in protection: start orbital shift only AFTER full dim
                     if (settings.isPixelShiftEnabled && dimAlpha >= 1f) {
                         val afterFullDimMs = (elapsedDimMs - fadeDurationMs).coerceAtLeast(0L)
                         val orbitPeriodMs = if (testMode == 2) 12_000.0 else 240_000.0
@@ -166,7 +166,7 @@ fun main() = application {
         }
     }
 
-    // 1. ОКНО ЗАТЕМНЕНИЯ ЭКРАНА
+    // 1. SCREEN DIMMER OVERLAY WINDOW
     if (isScreenDimming) {
         val dimWindowState = rememberWindowState(placement = WindowPlacement.Fullscreen)
 
@@ -199,7 +199,7 @@ fun main() = application {
         }
     }
 
-    // 2. ОКНО-ВИДЖЕТ ЧАСОВ
+    // 2. CLOCK WIDGET WINDOW
     Window(
         onCloseRequest = ::exitApplication,
         state = widgetWindowState,
@@ -306,7 +306,7 @@ fun main() = application {
         }
     }
 
-    // 3. ОКНО НАСТРОЕК
+    // 3. SETTINGS WINDOW
     if (isSettingsOpen) {
         SettingsWindow(
             settings = settings,
@@ -334,15 +334,15 @@ fun main() = application {
 
     Tray(
         icon = appIcon,
-        tooltip = "Digital Clock Widget (ПКМ — настройки, Ctrl+Alt+Q — выход)",
+        tooltip = "Digital Clock Widget (Right-click — Settings, Ctrl+Alt+Q — Exit)",
         menu = {
-            Item("Настройки...", onClick = { isSettingsOpen = true })
-            Item("Сбросить позицию", onClick = {
+            Item("Settings...", onClick = { isSettingsOpen = true })
+            Item("Reset Position", onClick = {
                 val reset = settings.copy(posX = 120, posY = 120)
                 settings = reset
                 ClockSettings.save(reset)
             })
-            Item("Выход (Ctrl+Alt+Q)", onClick = { exitProcess(0) })
+            Item("Exit (Ctrl+Alt+Q)", onClick = { exitProcess(0) })
         }
     )
 }
