@@ -7,10 +7,13 @@ import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.win32.W32APIOptions
+import java.awt.Color
 import java.awt.MouseInfo
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Window
+import javax.swing.JComponent
+import javax.swing.RootPaneContainer
 
 object WindowsIdleDetector {
     private const val MOD_ALT = 0x0001
@@ -24,15 +27,11 @@ object WindowsIdleDetector {
     private const val HTCAPTION = 2
 
     private const val GWL_EXSTYLE = -20
-
     private const val WS_EX_TRANSPARENT = 0x00000020
-
     private const val WS_EX_LAYERED = 0x00080000
-
     private const val LWA_ALPHA = 0x00000002
 
     private const val RUN_REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-
     private const val APP_REG_NAME = "DigitalClockWidget"
 
     private val HWND_TOPMOST = WinDef.HWND(Pointer.createConstant(-1L))
@@ -41,7 +40,9 @@ object WindowsIdleDetector {
 
     private const val SWP_NOSIZE = 0x0001
     private const val SWP_NOMOVE = 0x0002
+    private const val SWP_NOZORDER = 0x0004
     private const val SWP_NOACTIVATE = 0x0010
+    private const val SWP_FRAMECHANGED = 0x0020
 
     private const val GA_ROOT = 2
 
@@ -74,6 +75,35 @@ object WindowsIdleDetector {
     }
 
     /**
+     * Принудительно очищает фон AWT/Swing-контейнеров, чтобы не проступала
+     * дефолтная тёмно-серая подложка при смене Z-order или перерисовке окна.
+     */
+    fun enforceTransparentBackground(window: Window) {
+        try {
+            window.background = Color(0, 0, 0, 0)
+            (window as? RootPaneContainer)?.let { container ->
+                container.rootPane.isOpaque = false
+                container.rootPane.background = Color(0, 0, 0, 0)
+                container.contentPane.background = Color(0, 0, 0, 0)
+                (container.contentPane as? JComponent)?.isOpaque = false
+            }
+
+            val pointer = Native.getComponentPointer(window)
+            if (pointer != null && pointer != Pointer.NULL) {
+                val hwnd = WinDef.HWND(pointer)
+                User32.INSTANCE.SetWindowPos(
+                    hwnd,
+                    null,
+                    0, 0, 0, 0,
+                    SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED
+                )
+            }
+            window.repaint()
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
      * Устанавливает нативную прозрачность окна через WinAPI (0.0f — полностью прозрачно, 1.0f — непрозрачно).
      * Также делает окно сквозным для кликов мыши (WS_EX_TRANSPARENT), чтобы не перехватывать ввод.
      */
@@ -93,8 +123,8 @@ object WindowsIdleDetector {
 
     /**
      * Переключает слой окна в Windows без захвата фокуса:
-     * onTop = true-> поверх всех открытых окон (HWND_TOPMOST)
-     * onTop = false-> на уровень рабочего стола под всеми окнами (HWND_BOTTOM)
+     * onTop = true -> поверх всех открытых окон (HWND_TOPMOST)
+     * onTop = false -> на уровень рабочего стола под всеми окнами (HWND_BOTTOM)
      */
     fun setWindowOnTop(window: Window, onTop: Boolean) {
         try {
@@ -106,6 +136,7 @@ object WindowsIdleDetector {
                 User32.INSTANCE.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
                 User32.INSTANCE.SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, flags)
             }
+            enforceTransparentBackground(window)
         } catch (_: Exception) {
         }
     }
@@ -231,7 +262,6 @@ object WindowsIdleDetector {
     }
 
     private fun resolveLaunchCommand(): String? {
-        // 1. Если запущено как упакованный .exe (jpackage / Compose native distribution)
         val currentCmd = ProcessHandle.current().info().command().orElse(null)
         if (currentCmd != null && currentCmd.endsWith(".exe", ignoreCase = true) &&
             !currentCmd.endsWith("java.exe", ignoreCase = true) &&
@@ -240,7 +270,6 @@ object WindowsIdleDetector {
             return "\"$currentCmd\""
         }
 
-        // 2. Если запущено как JAR-файл через javaw.exe
         val codeSource = WindowsIdleDetector::class.java.protectionDomain?.codeSource?.location?.toURI()
         if (codeSource != null) {
             val file = java.io.File(codeSource)

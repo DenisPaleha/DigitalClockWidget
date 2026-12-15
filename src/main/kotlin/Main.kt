@@ -17,6 +17,8 @@ import java.awt.Container
 import java.awt.event.InputEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import java.time.LocalTime
 import kotlin.math.PI
 import kotlin.math.cos
@@ -63,6 +65,7 @@ fun main() = application {
 
     LaunchedEffect(totalWidthDp, settings.clockHeightDp) {
         widgetWindowState.size = DpSize(totalWidthDp.dp, settings.clockHeightDp.dp)
+        awtWidgetWindow?.let { WindowsIdleDetector.enforceTransparentBackground(it) }
     }
 
     // Global exit hotkey: Ctrl + Alt + Q
@@ -200,12 +203,14 @@ fun main() = application {
     }
 
     // 2. CLOCK WIDGET WINDOW
+    // alwaysOnTop оставляем false, так как Z-order управляется напрямую через Win32 API (setWindowOnTop)
+    // без пересоздания нативных флагов окна и сброса прозрачности Swing-слоёв.
     Window(
         onCloseRequest = ::exitApplication,
         state = widgetWindowState,
         undecorated = true,
         transparent = true,
-        alwaysOnTop = isClockRevealed,
+        alwaysOnTop = false,
         resizable = false
     ) {
         val currentSettings by rememberUpdatedState(settings)
@@ -214,6 +219,8 @@ fun main() = application {
         LaunchedEffect(window, isClockRevealed, isScreenDimming) {
             awtWidgetWindow = window
             WindowsIdleDetector.setWindowOnTop(window, isClockRevealed)
+            delay(50)
+            WindowsIdleDetector.enforceTransparentBackground(window)
         }
 
         LaunchedEffect(window, settings.posX, settings.posY, pixelShiftX, pixelShiftY) {
@@ -227,9 +234,19 @@ fun main() = application {
         LaunchedEffect(window) {
             awtWidgetWindow = window
             window.rootPane.putClientProperty("Window.shadow", false)
-            window.background = java.awt.Color(0, 0, 0, 0)
             window.setFocusableWindowState(false)
+            WindowsIdleDetector.enforceTransparentBackground(window)
             WindowsIdleDetector.setWindowOnTop(window, false)
+
+            window.addWindowListener(object : WindowAdapter() {
+                override fun windowActivated(e: WindowEvent?) {
+                    WindowsIdleDetector.enforceTransparentBackground(window)
+                }
+
+                override fun windowDeactivated(e: WindowEvent?) {
+                    WindowsIdleDetector.enforceTransparentBackground(window)
+                }
+            })
 
             var startMouseX = 0
             var startMouseY = 0

@@ -31,7 +31,7 @@ A lightweight, frameless seven-segment desktop clock widget for Windows built wi
 
 ## Download & Installation
 
-1. Go to the **[Latest Release](https://github.com/DenisPaleha/DigitalClockWidget/releases/latest)** page and download `DigitalClockWidget-v1.0.0-win-x64.zip`.
+1. Go to the **[Latest Release](https://github.com/DenisPaleha/DigitalClockWidget/releases/latest)** page and download `DigitalClockWidget-v1.0.1-win-x64.zip`.
 2. Extract the archive to a permanent folder (for example, `C:\Apps\DigitalClockWidget\`).
    > **Note:** Keep `DigitalClockWidget.exe` together with the bundled `app` and `runtime` folders—no separate Java installation is required.
 3. Run `DigitalClockWidget.exe`.
