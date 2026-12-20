@@ -14,12 +14,14 @@ import ui.SettingsWindow
 import win32.WindowsIdleDetector
 import java.awt.Component
 import java.awt.Container
+import java.awt.GraphicsEnvironment
 import java.awt.event.InputEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.time.LocalTime
+import javax.swing.JWindow
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -52,6 +54,7 @@ fun main() = application {
     var testMode by remember { mutableStateOf(0) }
 
     var awtWidgetWindow by remember { mutableStateOf<java.awt.Window?>(null) }
+    var dimWindowRef by remember { mutableStateOf<JWindow?>(null) }
 
     val digitWidthDp = settings.clockHeightDp * 0.56f
     val digitSpacingDp = settings.clockHeightDp * 0.14f
@@ -169,37 +172,48 @@ fun main() = application {
         }
     }
 
-    // 1. SCREEN DIMMER OVERLAY WINDOW
-    if (isScreenDimming) {
-        val dimWindowState = rememberWindowState(placement = WindowPlacement.Fullscreen)
+    // 1. SCREEN DIMMER OVERLAY WINDOW (pure Swing JWindow without Direct3D/Skiko)
+    DisposableEffect(isScreenDimming) {
+        if (!isScreenDimming) {
+            onDispose { }
+        } else {
+            val screenBounds = GraphicsEnvironment
+                .getLocalGraphicsEnvironment()
+                .defaultScreenDevice
+                .defaultConfiguration
+                .bounds
 
-        Window(
-            onCloseRequest = ::exitApplication,
-            state = dimWindowState,
-            undecorated = true,
-            transparent = false,
-            alwaysOnTop = true,
-            resizable = false,
-            focusable = false
-        ) {
-            LaunchedEffect(window) {
-                window.rootPane.putClientProperty("Window.shadow", false)
-                window.setFocusableWindowState(false)
-                WindowsIdleDetector.setWindowOpacity(window, dimAlpha)
-                awtWidgetWindow?.let { WindowsIdleDetector.setWindowOnTop(it, true) }
+            val dimWindow = JWindow().apply {
+                background = java.awt.Color(0, 0, 0)
+                contentPane.background = java.awt.Color(0, 0, 0)
+                focusableWindowState = false
+                isAlwaysOnTop = true
+                bounds = screenBounds
+                isVisible = true
             }
 
-            LaunchedEffect(dimAlpha) {
-                WindowsIdleDetector.setWindowOpacity(window, dimAlpha)
-                awtWidgetWindow?.let { WindowsIdleDetector.setWindowOnTop(it, true) }
-            }
+            dimWindowRef = dimWindow
+            WindowsIdleDetector.setWindowOpacity(dimWindow, dimAlpha)
+            awtWidgetWindow?.let { WindowsIdleDetector.setWindowOnTop(it, true) }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-            )
+            onDispose {
+                dimWindowRef = null
+                dimWindow.isVisible = false
+                dimWindow.dispose()
+                awtWidgetWindow?.let {
+                    if (!isClockRevealed) {
+                        WindowsIdleDetector.setWindowOnTop(it, false)
+                    }
+                }
+            }
         }
+    }
+
+    // Smooth opacity update without recreating JWindow
+    LaunchedEffect(dimWindowRef, dimAlpha) {
+        val dimWindow = dimWindowRef ?: return@LaunchedEffect
+        WindowsIdleDetector.setWindowOpacity(dimWindow, dimAlpha)
+        awtWidgetWindow?.let { WindowsIdleDetector.setWindowOnTop(it, true) }
     }
 
     // 2. CLOCK WIDGET WINDOW
@@ -218,7 +232,7 @@ fun main() = application {
 
         LaunchedEffect(window, isClockRevealed, isScreenDimming) {
             awtWidgetWindow = window
-            WindowsIdleDetector.setWindowOnTop(window, isClockRevealed)
+            WindowsIdleDetector.setWindowOnTop(window, isClockRevealed || isScreenDimming)
             delay(50)
             WindowsIdleDetector.enforceTransparentBackground(window)
         }
