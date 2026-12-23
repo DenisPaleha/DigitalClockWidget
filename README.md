@@ -1,3 +1,6 @@
+> **Update:** This project has been rewritten in native **Rust + Win32 API** (~326 KB standalone EXE instead of ~120 MB).  
+> New repository: https://github.com/DenisPaleha/digital-clock-win32
+
 # Digital Clock Widget for Windows
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0%2B-7F52FF?logo=kotlin&logoColor=white)
